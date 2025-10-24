@@ -1,0 +1,55 @@
+# Core Framework
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+python-multipart==0.0.6
+
+# Database
+sqlalchemy==2.0.23
+alembic==1.12.1
+psycopg2-binary==2.9.9
+asyncpg==0.29.0
+
+# Caching & Task Queue
+redis==5.0.1
+celery==5.3.4
+
+# Authentication & Security
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+cryptography==41.0.7
+pycryptodome==3.19.0
+
+# Validation & Configuration
+pydantic==2.5.0
+pydantic-settings==2.1.0
+email-validator==2.1.0
+python-dotenv==1.0.0
+
+# HTTP Client
+httpx==0.25.2
+aiohttp==3.9.3
+requests==2.31.0
+
+# AI & Vector Database (Compatible versions)
+chromadb==0.4.22
+sentence-transformers==2.2.2
+#ollama==0.1.6
+
+# Document Processing
+PyPDF2==3.0.1
+python-docx==1.1.0
+openpyxl==3.1.2
+markdown==3.5.1
+beautifulsoup4==4.12.2
+reportlab==4.0.7
+python-magic==0.4.27
+Jinja2==3.1.2
+bleach==6.1.0
+python-slugify==8.0.3
+
+# Utilities
+aiofiles==23.2.1
+structlog==23.2.0
+prometheus-client==0.19.0
+python-dateutil==2.8.2
+tenacity==8.2.3

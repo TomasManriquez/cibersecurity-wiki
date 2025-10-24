@@ -1,0 +1,135 @@
+services:
+  # Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: cybersec_wiki_db
+    environment:
+      POSTGRES_DB: cybersec_wiki
+      POSTGRES_USER: wiki_user
+      POSTGRES_PASSWORD: wiki_password_2024!
+      POSTGRES_INITDB_ARGS: "-A scram-sha-256 --locale=C --encoding=UTF8"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wiki_user -d cybersec_wiki"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - wiki_network
+
+  # Redis for caching and sessions
+  redis:
+    image: redis:7-alpine
+    container_name: cybersec_wiki_redis
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - wiki_network
+
+  # Ollama for local AI
+  ollama:
+    image: ollama/ollama:latest
+    container_name: cybersec_wiki_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_ORIGINS=*
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - wiki_network
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cybersec_wiki_backend
+    environment:
+      - DATABASE_URL=postgresql://wiki_user:wiki_password_2024!@postgres:5432/cybersec_wiki
+      - REDIS_URL=redis://redis:6379/0
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - SECRET_KEY=your-secret-key-change-in-production
+      - JWT_SECRET=your-jwt-secret-change-in-production
+      - JWT_ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=30
+      - REFRESH_TOKEN_EXPIRE_DAYS=7
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:8080
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - uploads_data:/app/uploads
+    command: >
+      sh -c "
+        python -m alembic upgrade head &&
+        python app/main.py
+      "
+    networks:
+      - wiki_network
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: cybersec_wiki_frontend
+    environment:
+      - REACT_APP_API_URL=http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm start
+    networks:
+      - wiki_network
+
+  # Nginx reverse proxy
+  nginx:
+    image: nginx:alpine
+    container_name: cybersec_wiki_nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - wiki_network
+
+volumes:
+  postgres_data:
+  redis_data:
+  ollama_data:
+  uploads_data:
+
+networks:
+  wiki_network:
+    driver: bridge
